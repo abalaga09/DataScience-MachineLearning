@@ -1,0 +1,83 @@
+import numpy as np
+
+# Parameters
+sigma1 = np.array([[1, 0.25], [0.25, 4]])
+sigma2 = np.array([[2, 0.7], [0.7, 4]])
+mu1 = np.array([4, 4])
+mu2 = np.array([1, 1])
+N = 1000
+
+# Random number generator
+rng = np.random.default_rng(1)
+
+# Generate data
+data1 = rng.multivariate_normal(mu1, sigma1, size=N)
+data2 = rng.multivariate_normal(mu2, sigma2, size=N)
+data = np.concatenate([data1, data2])
+
+# Assign class labels
+class_1_labels = np.ones(len(data1))
+class_0_labels = np.zeros(len(data2))
+# Combine data and labels
+X = np.concatenate([data1, data2])
+y = np.concatenate([class_1_labels, class_0_labels])
+
+# Shuffle indices
+indices = np.arange(len(X))
+rng.shuffle(indices)
+
+# Split data into training and testing sets
+split_index = int(0.6 * len(X))
+train_indices = indices[:split_index]
+test_indices = indices[split_index:]
+
+X_train, X_test = X[train_indices], X[test_indices]
+y_train, y_test = y[train_indices], y[test_indices]
+
+# Add bias term to features
+X_train_bias = np.c_[np.ones(len(X_train)), X_train]
+
+# Initialize weights
+w = np.zeros(X_train_bias.shape[1])
+
+# Logistic function, avoiding over & Underflow 
+def sigmoid(z):
+    return np.where(z >= 0,
+                    1 / (1 + np.exp(-np.clip(z, -709, 709))),  # Clip large negative values
+                    np.exp(np.clip(z, -709, 709)) / (1 + np.exp(np.clip(z, -709, 709))))  # Clip large positive values
+
+
+# Gradient descent
+step_size = 100
+epochs = 1000
+
+for _ in range(epochs):
+    z = np.dot(X_train_bias, w)
+    y_pred = sigmoid(z)
+    gradient = np.dot(X_train_bias.T, y_pred - y_train) / len(X_train)
+    w -= step_size * gradient
+
+# Testing
+X_test_bias = np.c_[np.ones(len(X_test)), X_test]
+y_pred_test = np.round(sigmoid(np.dot(X_test_bias, w)))
+
+# Calculate misclassification error
+misclassification_error = np.mean(y_pred_test != y_test) * 100
+print("Testing Misclassification Error: {:.2f}%".format(misclassification_error))
+
+import matplotlib.pyplot as plt
+
+# Scatter plot of data
+plt.scatter(data1[:, 0], data1[:, 1], label='Class 1')
+plt.scatter(data2[:, 0], data2[:, 1], label='Class 0')
+
+# Decision boundary
+x_boundary = np.array([np.min(X[:,0]), np.max(X[:,0])])
+y_boundary = -(w[0] + w[1]*x_boundary) / w[2]
+plt.plot(x_boundary, y_boundary, color='red', label='Decision Boundary')
+
+plt.xlabel('Feature 1')
+plt.ylabel('Feature 2')
+plt.legend()
+plt.title('Data with Decision Boundary')
+plt.show()
