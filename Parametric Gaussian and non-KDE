@@ -1,0 +1,66 @@
+import numpy as np
+import pandas as pd
+import sklearn.preprocessing as skpp
+import matplotlib.pyplot as plt
+from scipy import stats
+
+#### Read data ####
+df = pd.read_csv('cereal.csv')
+
+features = ['sugars','sodium']
+
+X = df[features].to_numpy()
+
+
+#### Normalize data ####
+stdX = np.std(X,axis = 0) # find standard deviation of each feature
+stdX = skpp.normalize(stdX.reshape(1,-1)) # normalize standard deviations so l2 norm = 1
+X = X @ np.diag(np.ones(stdX.shape[1])/stdX[0]) # divide each feature by normalized std
+
+
+#### Gaussian Parametric Model ####
+mu = np.mean(X,axis=0)
+sigma = np.cov(np.transpose(X), bias=True)
+
+gaussian = stats.multivariate_normal(mu, sigma)
+
+# create the grid to draw pdf on plane
+xmin = min(X[:,0])
+xmax = max(X[:,0])
+ymin = min(X[:,1])
+ymax = max(X[:,1])
+
+x = np.linspace(xmin,xmax)
+y = np.linspace(ymin,ymax)
+
+position_x, position_y = np.meshgrid(x,y)
+
+# stack the grids for x and y for input into gaussian pdf
+stacked_pos = np.dstack([position_x, position_y])
+gaussian_pdf = gaussian.pdf(stacked_pos)
+
+# plot contour map pdf and data points
+fig, ax = plt.subplots()
+ax.contourf(position_x,position_y,gaussian_pdf,alpha=.5)
+ax.scatter(X[:,0],X[:,1])
+plt.savefig('sugars_sodium_gaussian.png')
+
+#### KDE Non-Parametric Model with Gaussian Kernel ####
+
+# fit the probability density function using our data
+kernel = stats.gaussian_kde(np.transpose(X))
+
+# flatten the grid for x to 1D and grid for y to 1D and stack them as rows
+# for input into kernel pdf
+
+flattened_position = np.vstack([position_x.ravel(), position_y.ravel()])
+pdf = kernel(flattened_position).T
+
+# get correct shape of pdf for contour map plotting
+pdf_grid = np.reshape(pdf, position_x.shape)
+
+# plot contour map of pdf and data points
+fig, ax = plt.subplots()
+ax.contourf(position_x,position_y,pdf_grid,alpha=.5)
+ax.scatter(X[:,0],X[:,1])
+plt.savefig('sugars_sodium_kde.png')
